@@ -77,6 +77,16 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private string _latestVersionText = "";
     [ObservableProperty] private bool _isAudioAvailable = false;
 
+    // REST control of the C64U streams (firmware 3.12+ may require a network password)
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartStreamsCommand), nameof(StopStreamsCommand))]
+    private string _c64uHost = "";
+    [ObservableProperty] private string _networkPassword = "";
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartStreamsCommand), nameof(StopStreamsCommand))]
+    private bool _isRemoteBusy;
+    [ObservableProperty] private string _remoteStatus = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RemoteStatusColor))] private bool _remoteStatusIsError;
+    public string RemoteStatusColor => RemoteStatusIsError ? "Orange" : "#AAAAAA";
+
     public MainWindowViewModel()
     {
         // 1. Titelleiste generieren
@@ -95,6 +105,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _udpVideoPort = IsValidPort(settings.UdpPort) ? settings.UdpPort : 11000;
         _udpAudioPort = IsValidPort(settings.UdpAudioPort) ? settings.UdpAudioPort : 11001;
         _isAudioEnabled = settings.IsAudioEnabled;
+        _c64uHost = settings.C64uHost ?? "";
+        _networkPassword = settings.NetworkPassword ?? "";
 
         Array.Fill(_pixels, C64Colors.Palette[0]);
         _isDirty = true;
@@ -179,6 +191,65 @@ public partial class MainWindowViewModel : ViewModelBase
     partial void OnUdpVideoPortChanged(int value) => ApplySettings();
     partial void OnUdpAudioPortChanged(int value) => ApplySettings();
     partial void OnIsAudioEnabledChanged(bool value) => ApplySettings();
+    partial void OnC64uHostChanged(string value) => SaveRemoteSettings();
+    partial void OnNetworkPasswordChanged(string value) => SaveRemoteSettings();
+
+    private void SaveRemoteSettings()
+    {
+        if (_started && !_closed)
+            SaveSettings();
+    }
+
+    private bool CanControlStreams() => !IsRemoteBusy && UltimateRestClient.BuildBaseUri(C64uHost) != null;
+
+    [RelayCommand(CanExecute = nameof(CanControlStreams))]
+    private Task StartStreamsAsync() => RunRemoteAsync(async token =>
+    {
+        if (!IsValidPort(UdpVideoPort) || (IsAudioEnabled && !IsValidPort(UdpAudioPort)))
+            throw new UltimateRestException("Fix the port numbers first.");
+
+        await UltimateRestClient.StartStreamAsync(C64uHost, NetworkPassword, "video",
+            $"{LocalIpAddress}:{UdpVideoPort}", token);
+        if (IsAudioEnabled)
+            await UltimateRestClient.StartStreamAsync(C64uHost, NetworkPassword, "audio",
+                $"{LocalIpAddress}:{UdpAudioPort}", token);
+
+        return IsAudioEnabled ? "C64U: video + audio stream started." : "C64U: video stream started.";
+    });
+
+    [RelayCommand(CanExecute = nameof(CanControlStreams))]
+    private Task StopStreamsAsync() => RunRemoteAsync(async token =>
+    {
+        await UltimateRestClient.StopStreamAsync(C64uHost, NetworkPassword, "video", token);
+        await UltimateRestClient.StopStreamAsync(C64uHost, NetworkPassword, "audio", token);
+        return "C64U: streams stopped.";
+    });
+
+    private async Task RunRemoteAsync(Func<CancellationToken, Task<string>> action)
+    {
+        IsRemoteBusy = true;
+        RemoteStatusIsError = false;
+        RemoteStatus = "Contacting C64U...";
+        try
+        {
+            RemoteStatus = await action(_lifetime.Token);
+        }
+        catch (UltimateRestException ex)
+        {
+            RemoteStatusIsError = true;
+            RemoteStatus = ex.Message;
+            Trace.WriteLine(ex);
+        }
+        catch (OperationCanceledException) when (_closed)
+        {
+            return;
+        }
+        finally
+        {
+            if (!_closed)
+                IsRemoteBusy = false;
+        }
+    }
 
     private void ApplySettings()
     {
@@ -214,7 +285,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 ScanlinesEnabled = ScanlinesEnabled,
                 ScanlineStrength = ScanlineStrength,
                 GlowEnabled = GlowEnabled,
-                GlowStrength = GlowStrength
+                GlowStrength = GlowStrength,
+                C64uHost = C64uHost.Trim(),
+                NetworkPassword = NetworkPassword
             }.Save();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
