@@ -7,7 +7,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding AppTitle}"
         Background="#1C1C1C" Foreground="White"
-        Width="780" Height="636" MinWidth="650" MinHeight="360" WindowStartupLocation="CenterScreen">
+        Width="780" Height="686" MinWidth="650" MinHeight="360" WindowStartupLocation="CenterScreen">
     <Window.Styles>
         <Style Selector="Button">
             <Setter Property="Background" Value="#444444" />
@@ -40,7 +40,7 @@
     </Window.Styles>
 
 
-    <Grid RowDefinitions="Auto,48,*,32" Margin="6">
+    <Grid RowDefinitions="Auto,48,44,*,32" Margin="6">
         <Button Classes="UpdateBanner"
                 Command="{Binding OpenUpdateUrlCommand}"
                 IsVisible="{Binding IsUpdateAvailable}"
@@ -75,7 +75,36 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2" x:Name="VideoArea">
+        <Border Grid.Row="2" Background="#2D2D2D" CornerRadius="5" Padding="8,0" Margin="0,0,0,6">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="C64U:" Foreground="#AAAAAA" VerticalAlignment="Center"/>
+                        <TextBox Text="{Binding C64uHost, UpdateSourceTrigger=LostFocus}" Width="140"
+                                 PlaceholderText="IP address" AutomationProperties.Name="C64U address"
+                                 ToolTip.Tip="IP address of the C64U, used to start/stop streams via its REST API"
+                                 VerticalContentAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Text="Password:" Foreground="#AAAAAA" VerticalAlignment="Center"/>
+                        <TextBox Text="{Binding NetworkPassword, UpdateSourceTrigger=LostFocus}" Width="120"
+                                 PasswordChar="●" RevealPassword="{Binding #RevealPassword.IsChecked}"
+                                 PlaceholderText="none" AutomationProperties.Name="Network password"
+                                 ToolTip.Tip="Network Password of the C64U (firmware 3.12+). Leave empty if none is set. Saved in plain text in settings.json."
+                                 VerticalContentAlignment="Center"/>
+                        <CheckBox x:Name="RevealPassword" Content="Show" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="Start" Command="{Binding StartStreamsCommand}"
+                            ToolTip.Tip="Start the VIC (and audio) stream on the C64U to this PC"/>
+                    <Button Content="Stop" Command="{Binding StopStreamsCommand}"
+                            ToolTip.Tip="Stop the video and audio streams on the C64U"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" x:Name="VideoArea">
             <Viewbox Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <Grid Width="384" Height="{Binding VideoHeight}" ClipToBounds="True">
                     <Image x:Name="C64Display" Source="{Binding ScreenBitmap}"
@@ -93,12 +122,15 @@
             </Viewbox>
         </Grid>
 
-        <Border Grid.Row="3" Background="#2D2D2D" CornerRadius="5" Padding="8,0" Margin="0,6,0,0">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <Border Grid.Row="4" Background="#2D2D2D" CornerRadius="5" Padding="8,0" Margin="0,6,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                 <Ellipse Width="8" Height="8" Fill="{Binding StatusColor}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12"
                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusMessage}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="SDL2 unavailable" Foreground="Orange" FontSize="12"
+                <TextBlock Grid.Column="2" Text="{Binding RemoteStatus}" FontSize="12" MaxWidth="320"
+                           Foreground="{Binding RemoteStatusColor}"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RemoteStatus}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="SDL2 unavailable" Foreground="Orange" FontSize="12"
                            IsVisible="{Binding !IsAudioAvailable}" VerticalAlignment="Center"
                            ToolTip.Tip="Install SDL2 for audio (Windows: SDL2.dll, macOS: brew install sdl2, Linux: libsdl2-2.0-0)."/>
             </Grid>
