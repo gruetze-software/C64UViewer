@@ -61,6 +61,8 @@ Instead of using the C64U menu, you can start and stop the streams from the view
 
 Firmware 3.12 and later can protect the network services with a **Network Password**. If you set one on the C64U, enter the same password next to **Password**. The viewer sends it in the `X-Password` header. If the password is missing or wrong, the C64U answers with `403 Forbidden` and the viewer shows an error in the status bar. Leave the field empty if no password is set. The address and password are saved in plain text in `settings.json`.
 
+The C64U sends the streams only through its wired Ethernet port, even when the REST request reaches it over Wi-Fi. If Wi-Fi and Ethernet are both enabled on the C64U, it may fail to find this PC and answer **Start** with `404 Network Host Resolve Error`; the viewer then shows a hint in the status bar. Disable Wi-Fi on the C64U (**WiFi Network Setup** → **Disabled**), enter the C64U's wired IP address next to **C64U**, and select **Start** again.
+
 If the C64U shows **“Cannot find MAC of specified host.”**, disable Wi-Fi on the C64U, check its Ethernet connection, and try again with the viewer computer's LAN address as the destination.
 
 If video works and audio is silent, check that the **Audio** stream is running on the C64U and that its destination matches the viewer's audio port. If a firewall blocks incoming traffic, allow the viewer on your private network in Windows or allow the relevant UDP ports. With UFW, for example:
